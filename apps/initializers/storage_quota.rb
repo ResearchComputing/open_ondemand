@@ -3,12 +3,12 @@ require "fileutils"
 
 Rails.application.config.after_initialize do
   begin
-    storage_file = File.join(Dir.home, ".storage.txt")
+    storage_file = File.join("/tmp", ".#{ENV['USER']}_storage.txt")
 
     # Remove stale storage data from previous sessions
     FileUtils.rm_f(storage_file)
 
-    Tempfile.create(".storage-", Dir.home) do |file|
+    Tempfile.create(".#{ENV['USER']}_storage.tmp", "/tmp") do |file|
       success = system(
         "/usr/bin/timeout", "10s",
         "/curc/sw/curc-quota/latest/bin/curc-quota",

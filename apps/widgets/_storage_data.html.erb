@@ -123,7 +123,7 @@
     # Breaks line into four sections: directory, used, total, and percent
     storage_data = []
 
-    storage_file = File.join(Dir.home, ".storage.txt")
+    storage_file = File.join("/tmp", ".#{ENV['USER']}_storage.txt")
 
     if File.readable?(storage_file)
         File.foreach(storage_file) do |line|
