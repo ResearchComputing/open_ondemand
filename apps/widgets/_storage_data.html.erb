@@ -1,0 +1,169 @@
+<style>
+    :root{
+        --text-grey: #52565A;
+        --background: #F9F9F9;
+        --component-background: #E0E0E0;
+        --storage-safe: #009E73;
+        --storage-warning: #E6AB02;
+        --storage-full: #D55E00;
+    }
+    .parent-container{
+        display:flex;
+        flex-direction:column;
+        gap:20px;
+        margin-left:30px;
+    }
+    .data-parent-container{
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        height:500px;
+        overflow:scroll;
+    }
+    .data-container{
+        display:flex;
+        flex-direction:column;
+        gap:5px;
+        width:300px;
+    }
+    .pretty-progressbar-container{
+        border-radius:1000px;
+        height:25px;
+        width:300px;
+        background-color:var(--component-background);
+        overflow:hidden;
+    }
+    .pretty-progressbar-safe{
+        background-color:var(--storage-safe);
+        height:100%;
+    }
+    .pretty-progressbar-warning{
+        background-color:var(--storage-warning);
+        height:100%;
+    }
+    .pretty-progressbar-full{
+        background-color:var(--storage-full);
+        height:100%;
+    }
+    .parent-title{
+        font-size:1rem;
+        text-align:right;
+        color:var(--text-grey);
+        font-weight:400;
+    }
+    .file-path{
+        font-size:1.2rem;
+        font-weight:500;
+    }
+    .percent{
+        font-size:1rem;
+        font-weight:400;
+        color:var(--text-grey);
+    }
+    .storage-value{
+        font-size:1rem;
+        font-weight:500;
+        color:var(--text-grey);
+        text-align:right;
+    }
+    h1,h2,h3{
+        margin:1.6px;
+    }
+    .pretty-progress-title{
+        font-size:1.3rem;
+        text-align:left;
+        color:var(--text-grey);
+        font-weight:300;
+    }
+</style>
+
+<%
+    # Converts storage size based on prefix for calculation purposes
+    def convertBytes(val)
+        case val
+        when /(\d+\.?\d*)B$/
+            $1.to_f
+        when /(\d+\.?\d*)K/
+            $1.to_f * 1_000
+        when /(\d+\.?\d*)M/
+            $1.to_f * 1_000_000
+        when /(\d+\.?\d*)G/
+            $1.to_f * 1_000_000_000
+        when /(\d+\.?\d*)T/
+            $1.to_f * 1_000_000_000_000
+        else
+            val.to_f
+        end
+    end
+
+    # Changes progress bar color based on storage utilization
+    # Green: <60%, Yellow: >=60% and <90%, Orange: >=90%
+    def storageClass(percent)
+        if percent.to_f >= 90
+            return "pretty-progressbar-full"
+        elsif percent.to_f >= 60
+            return "pretty-progressbar-warning"
+        else
+            return "pretty-progressbar-safe"
+        end
+    end
+
+    # Provides a textual status for improved accessibility
+    def storageStatus(percent)
+        if percent.to_f >= 90
+            return "Near Capacity"
+        elsif percent.to_f >= 60
+            return "Elevated"
+        else
+            return "Normal"
+        end
+    end
+
+    # Reads text file and looks for lines that start with a directory
+    # Breaks line into four sections: directory, used, total, and percent
+    storage_data = []
+
+    storage_file = File.join(Dir.home, ".storage.txt")
+
+    if File.readable?(storage_file)
+        File.foreach(storage_file) do |line|
+            next unless line.strip.start_with?("/")
+            parts = line.split
+            next if parts.length < 4
+
+            used  = parts[1]
+            total = parts[3]
+
+            next if convertBytes(total) == 0
+
+            storage_data << {
+                path:    parts[0],
+                used:    used,
+                total:   total,
+                percent: ((convertBytes(used).to_f / convertBytes(total)) * 100).round(2).clamp(0, 100)
+            }
+        end
+    end
+%>
+
+<div class="parent-container">
+    <h1 class="pretty-progress-title">Filesystem Storage</h1>
+    <div class="data-parent-container">
+        <% if storage_data.empty? %>
+            <p class="storage-unavailable">
+                Storage utilization is currently unavailable.
+            </p>
+        <% else %>
+            <% storage_data.each do |s| %>
+                <div class="data-container">
+                    <h2 class="file-path"><%= s[:path] %></h2>
+                    <h3 class="percent"><%= s[:percent] %>% of Space Used - <%= storageStatus(s[:percent]) %></h3>
+                    <div class="pretty-progressbar-container">
+                        <div class="<%= storageClass(s[:percent]) %>" style="width: <%= s[:percent] %>%"></div>
+                    </div>
+                    <h3 class="storage-value"><%= s[:used] %>/<%= s[:total] %></h3>
+                </div>
+            <% end %>
+        <% end %>
+    </div>
+</div>
